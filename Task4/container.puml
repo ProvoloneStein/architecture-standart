@@ -1,0 +1,106 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title Диаграмма контейнеров - MVP Система открытия депозитов и интеграции кол-центров
+
+Person(new_customer, "Новый клиент")
+Person(existing_customer, "Существующий клиент")
+Person(call_center_operator, "Оператор кол-центра")
+Person(back_office_manager, "Менеджер бэк-офиса")
+
+System_Boundary(bank_systems, "Системы банка Стандарт") {
+
+    ' Существующие системы
+    Container(website, "Сайт банка", "PHP, React.js", "Маркетинговый сайт с формой заявки на депозит")
+
+    System_Boundary(internet_banking_boundary, "Интернет-банк") {
+        Container(ib_web_app, "Web приложение", "ASP.NET MVC 4.5", "Пользовательский интерфейс интернет-банка")
+        Container(ib_app_server, "Сервер приложений", ".NET Framework 4.5", "Бизнес-логика интернет-банка")
+        ContainerDb(ib_database, "База данных ИБ", "MS SQL Server", "Данные клиентов и операций")
+    }
+
+    ' Новые компоненты MVP
+    Container(api_gateway, "API Gateway", ".NET Core", "Единая точка входа для всех API запросов")
+    Container(deposit_service, "Deposit Service", ".NET Core", "Микросервис обработки заявок на депозиты")
+    Container(rate_service, "Rate Management Service", ".NET Core", "Управление ставками по депозитам")
+    Container(notification_service, "Notification Service", ".NET Core", "Сервис отправки уведомлений")
+
+    ' Компоненты для интеграции кол-центров
+    Container(integration_api, "Integration API", ".NET Core", "REST API для интеграции с кол-центром")
+    Container(file_generator, "File Generator Service", ".NET Core", "Генерация файлов со ставками для партнеров")
+    Container(sftp_server, "SFTP Server", "Linux/OpenSSH", "Сервер для передачи файлов партнерам")
+    Container(scheduler, "Scheduler", ".NET Core", "Планировщик задач синхронизации")
+
+    ContainerDb(deposit_db, "База депозитов", "MS SQL Server", "Заявки и данные по депозитам")
+    Container(cache, "Redis Cache", "Redis", "Кэш ставок и сессий")
+    Container(message_queue, "Message Queue", "RabbitMQ", "Очередь для асинхронной обработки")
+
+    System_Boundary(abs_boundary, "АБС") {
+        Container(abs_desktop, "Desktop клиент", "Delphi", "Пользовательский интерфейс АБС")
+        Container(abs_logic, "Бизнес-логика", "PL/SQL", "Основная логика банковских операций")
+        ContainerDb(abs_oracle_db, "База данных АБС", "Oracle", "Основная база банковских данных")
+    }
+
+    Container(call_center_app, "Call Center System", "React.js, Java Spring Boot", "CRM система кол-центра")
+    ContainerDb(call_center_db, "База кол-центра", "PostgreSQL", "Данные обращений клиентов")
+}
+
+System_Ext(sms_gateway, "СМС-шлюз", "Внешний сервис отправки СМС")
+System_Ext(partner_call_center, "Партнерский кол-центр", "Внешняя система партнера")
+
+' Пользовательские взаимодействия
+Rel(new_customer, website, "Подает заявку на депозит", "HTTPS")
+Rel(existing_customer, ib_web_app, "Подает заявку на депозит", "HTTPS")
+Rel(call_center_operator, call_center_app, "Обрабатывает заявки, консультирует по ставкам", "Web UI")
+Rel(back_office_manager, abs_desktop, "Обрабатывает заявки, управляет ставками", "Desktop UI")
+
+' Архитектурные связи интернет-банка
+Rel(ib_web_app, ib_app_server, "Обрабатывает запросы", "HTTP/API")
+Rel(ib_app_server, ib_database, "Читает/записывает данные", "SQL")
+
+' Архитектурные связи АБС
+Rel(abs_desktop, abs_logic, "Выполняет операции", "Internal API")
+Rel(abs_logic, abs_oracle_db, "Управляет данными", "SQL")
+
+' Новые интеграции через API Gateway
+Rel(website, api_gateway, "Отправляет заявки", "HTTPS/REST")
+Rel(ib_app_server, api_gateway, "Запросы по депозитам", "HTTPS/REST")
+
+Rel(api_gateway, deposit_service, "Маршрутизирует запросы", "HTTP/REST")
+Rel(api_gateway, rate_service, "Запросы ставок", "HTTP/REST")
+
+' Внутренние связи сервисов
+Rel(deposit_service, deposit_db, "Сохраняет заявки", "SQL")
+Rel(deposit_service, message_queue, "Отправляет события", "AMQP")
+Rel(deposit_service, cache, "Читает ставки", "Redis Protocol")
+
+Rel(rate_service, cache, "Кэширует ставки", "Redis Protocol")
+Rel(rate_service, abs_oracle_db, "Синхронизирует ставки", "SQL")
+
+Rel(notification_service, message_queue, "Получает события", "AMQP")
+Rel(notification_service, sms_gateway, "Отправляет СМС", "HTTPS/REST")
+
+' Интеграция кол-центров
+Rel(call_center_app, integration_api, "Получает актуальные ставки", "REST API")
+Rel(integration_api, cache, "Читает ставки", "Redis Protocol")
+
+' Интеграция партнерского кол-центра через SFTP
+Rel(rate_service, message_queue, "События изменения ставок", "AMQP")
+Rel(message_queue, file_generator, "События изменения ставок", "AMQP")
+Rel(file_generator, cache, "Получение ставок", "Redis Protocol")
+Rel(file_generator, sftp_server, "Размещение файлов", "SFTP Upload")
+Rel(partner_call_center, sftp_server, "Загрузка файлов со ставками", "SFTP Download")
+
+' Планировщик для периодической синхронизации
+Rel(scheduler, file_generator, "Плановая генерация файлов", "Internal API")
+Rel(scheduler, rate_service, "Плановая синхронизация", "Internal API")
+
+' Интеграция с существующими системами
+Rel(deposit_service, call_center_app, "Передает заявки с сайта", "REST API")
+Rel(deposit_service, abs_logic, "Создает заявки в АБС", "API")
+
+' Уведомления клиентам
+Rel(sms_gateway, new_customer, "СМС уведомления", "SMS")
+Rel(sms_gateway, existing_customer, "СМС уведомления", "SMS")
+
+@enduml

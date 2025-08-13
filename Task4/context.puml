@@ -1,0 +1,59 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title Диаграмма контекста - Система открытия депозитов и интеграции кол-центров банка "Стандарт"
+
+Person(new_customer, "Новый клиент", "Потенциальный клиент банка, подает заявки и звонит за консультациями")
+Person(existing_customer, "Существующий клиент", "Действующий клиент банка, подает заявки и звонит за консультациями")
+Person(call_center_operator, "Оператор кол-центра", "Сотрудник кол-центра банка, консультирует клиентов по депозитам")
+Person(partner_operator, "Оператор партнерского кол-центра", "Сотрудник партнерского кол-центра, консультирует клиентов")
+Person(back_office_manager, "Менеджер бэк-офиса", "Сотрудник бэк-офиса депозитов, обрабатывает заявки и управляет ставками")
+
+System(bank_website, "Сайт банка", "Маркетинговый сайт с возможностью подачи заявок на депозиты")
+System(internet_banking, "Интернет-банк", "Система дистанционного банковского обслуживания для подачи заявок на депозиты")
+System(abs_system, "АБС", "Автоматизированная банковская система, управление ставками и обработка заявок")
+System(call_center_system, "Система кол-центра", "CRM система для обработки обращений и консультаций по ставкам")
+System(rate_management_system, "Система управления ставками", "Централизованное управление депозитными ставками для всех каналов")
+
+System_Ext(sms_gateway, "СМС-шлюз", "Внешний сервис отправки СМС")
+System_Ext(telecom_operator, "Телеком-оператор", "Поставщик СМС услуг")
+System_Ext(partner_call_center, "Партнерский кол-центр", "Внешняя система партнерского кол-центра")
+System_Ext(sftp_server, "SFTP-сервер", "Сервер для передачи файлов со ставками партнерам")
+
+' Взаимодействия новых клиентов
+Rel(new_customer, bank_website, "Просматривает депозиты, подает заявку", "HTTPS")
+Rel(new_customer, call_center_operator, "Звонит за консультацией по депозитам", "Телефонный звонок")
+Rel(new_customer, partner_operator, "Звонит за консультацией по депозитам", "Телефонный звонок")
+Rel(call_center_operator, call_center_system, "Обрабатывает заявки с сайта, консультирует по ставкам", "Web UI")
+Rel(call_center_operator, new_customer, "Консультирует по депозитным ставкам", "Телефонный звонок")
+
+' Взаимодействия существующих клиентов
+Rel(existing_customer, internet_banking, "Подает заявку на депозит", "HTTPS")
+Rel(existing_customer, call_center_operator, "Звонит за консультацией по депозитам", "Телефонный звонок")
+Rel(existing_customer, partner_operator, "Звонит за консультацией по депозитам", "Телефонный звонок")
+Rel(back_office_manager, abs_system, "Обрабатывает заявки, управляет ставками", "Desktop UI")
+
+' Работа операторов партнерского кол-центра
+Rel(partner_operator, partner_call_center, "Консультирует клиентов по актуальным ставкам", "Partner UI")
+Rel(partner_operator, new_customer, "Консультирует по депозитным ставкам", "Телефонный звонок")
+Rel(partner_operator, existing_customer, "Консультирует по депозитным ставкам", "Телефонный звонок")
+
+' Системные интеграции
+Rel(bank_website, call_center_system, "Передает заявки", "API")
+Rel(internet_banking, abs_system, "Создает заявки на депозиты", "DB Integration")
+Rel(abs_system, sms_gateway, "Отправляет уведомления", "API")
+Rel(sms_gateway, telecom_operator, "Доставка СМС", "Telecom API")
+Rel(sms_gateway, existing_customer, "СМС уведомления о статусе заявки", "SMS")
+Rel(sms_gateway, new_customer, "СМС уведомления о статусе заявки", "SMS")
+
+' Управление ставками и синхронизация
+Rel(abs_system, rate_management_system, "Синхронизация ставок", "API/DB Sync")
+Rel(rate_management_system, internet_banking, "Актуальные ставки для клиентов", "API")
+Rel(rate_management_system, bank_website, "Актуальные ставки для отображения", "API")
+Rel(rate_management_system, call_center_system, "Актуальные ставки для консультаций", "REST API")
+
+' Интеграция с партнерским кол-центром
+Rel(rate_management_system, sftp_server, "Размещает файлы со ставками", "SFTP")
+Rel(sftp_server, partner_call_center, "Получает файлы со ставками", "SFTP")
+
+@enduml
