@@ -1,0 +1,40 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title Диаграмма контекста - Система открытия депозитов банка "Стандарт"
+
+Person(new_customer, "Новый клиент", "Потенциальный клиент банка")
+Person(existing_customer, "Существующий клиент", "Действующий клиент банка")
+Person(call_center_operator, "Оператор кол-центра", "Сотрудник кол-центра банка")
+Person(back_office_manager, "Менеджер бэк-офиса", "Сотрудник бэк-офиса депозитов")
+
+System(bank_website, "Сайт банка", "Маркетинговый сайт с возможностью подачи заявок на депозиты")
+System(internet_banking, "Интернет-банк", "Система дистанционного банковского обслуживания")
+System(abs_system, "АБС", "Автоматизированная банковская система")
+System(call_center_system, "Система кол-центра", "CRM система для обработки обращений клиентов")
+
+System_Ext(sms_gateway, "СМС-шлюз", "Внешний сервис отправки СМС")
+System_Ext(telecom_operator, "Телеком-оператор", "Поставщик СМС услуг")
+
+' Взаимодействия новых клиентов
+Rel(new_customer, bank_website, "Просматривает депозиты, подает заявку", "HTTPS")
+Rel(call_center_operator, call_center_system, "Обрабатывает заявки с сайта", "Web UI")
+Rel(call_center_operator, new_customer, "Консультирует по телефону", "Телефонный звонок")
+
+' Взаимодействия существующих клиентов
+Rel(existing_customer, internet_banking, "Подает заявку на депозит", "HTTPS")
+Rel(back_office_manager, abs_system, "Обрабатывает заявки, управляет ставками", "Desktop UI")
+
+' Системные интеграции
+Rel(bank_website, call_center_system, "Передает заявки", "API")
+Rel(internet_banking, abs_system, "Создает заявки на депозиты", "DB Integration")
+Rel(abs_system, sms_gateway, "Отправляет уведомления", "API")
+Rel(sms_gateway, telecom_operator, "Доставка СМС", "Telecom API")
+Rel(sms_gateway, existing_customer, "СМС уведомления", "SMS")
+Rel(sms_gateway, new_customer, "СМС уведомления", "SMS")
+
+' Синхронизация данных
+Rel(abs_system, internet_banking, "Синхронизация ставок", "DB Sync")
+Rel(abs_system, bank_website, "Актуальные ставки", "API")
+
+@enduml
